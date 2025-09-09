@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kieu Ru Ta - Online</title>
+  <link rel="preconnect" href="https://cdn.socket.io">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+    .container { background: white; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); padding: 30px; max-width: 1200px; width: 100%; position: relative; }
+    .header { text-align: center; margin-bottom: 30px; }
+    .header h1 { color: #2c3e50; font-size: 2.5em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+    .header p { color: #7f8c8d; font-size: 1.2em; }
+    .setup { text-align: center; padding: 40px; }
+    .row { display: flex; gap: 20px; flex-wrap: wrap; margin: 20px 0; }
+    .col { flex: 1 1 320px; }
+    .card { background: #f8f9fa; padding: 20px; border-radius: 15px; border: 2px solid #e9ecef; }
+    .card h3 { color: #495057; margin-bottom: 15px; }
+    .input { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 8px; margin-bottom: 15px; font-size: 16px; }
+    .btn { padding: 12px 25px; border: none; border-radius: 25px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.3s ease; }
+    .btn-primary { background: linear-gradient(45deg, #007bff, #0056b3); color: white; }
+    .btn-success { background: linear-gradient(45deg, #28a745, #1e7e34); color: white; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    .pill { display: inline-block; padding: 6px 10px; border-radius: 999px; background: #eef2ff; }
+    .player { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #eee; border-radius: 10px; margin: 6px 0; }
+    .game { display: none; }
+    .scoreboard { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: 10px; }
+    .player-score { text-align: center; flex: 1; }
+    .player-score h3 { color: #495057; margin-bottom: 5px; }
+    .score { font-size: 2em; font-weight: bold; color: #007bff; }
+    .game-board { background: #f0e4d7; border: 3px solid #8b4513; border-radius: 15px; padding: 20px; margin-bottom: 20px; min-height: 400px; position: relative; }
+    .player-area { min-height: 150px; border: 2px dashed #8b4513; border-radius: 10px; padding: 15px; margin-bottom: 20px; position: relative; background: rgba(255, 255, 255, 0.3); }
+    .player-area:last-child { margin-bottom: 0; }
+    .player-area h3 { position: absolute; top: -15px; left: 20px; background: white; padding: 5px 15px; border-radius: 15px; color: #495057; font-size: 14px; }
+    .card { width: 120px; height: 80px; background: white; border: 2px solid #8b4513; border-radius: 8px; display: inline-block; margin: 5px; padding: 8px; cursor: pointer; transition: all 0.3s ease; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,0.1); font-size: 12px; line-height: 1.3; text-align: center; display: flex; align-items: center; justify-content: center; }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    .card.selected { border-color: #ffc107; background: #fff3cd; transform: scale(1.05); }
+    .card.correct { border-color: #28a745; background: #d4edda; animation: correctPulse 0.6s ease-in-out; }
+    .card.incorrect { border-color: #dc3545; background: #f8d7da; animation: incorrectShake 0.6s ease-in-out; }
+    @keyframes correctPulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    @keyframes incorrectShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    .current-verse { background: #e3f2fd; border: 2px solid #2196f3; border-radius: 10px; padding: 20px; margin-bottom: 20px; text-align: center; }
+    .current-verse h3 { color: #1976d2; margin-bottom: 10px; }
+    .verse-text { font-size: 18px; line-height: 1.6; color: #424242; font-style: italic; }
+    .game-buttons { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+    .timer { font-size: 24px; font-weight: bold; color: #dc3545; text-align: center; margin: 20px 0; }
+    .winner-screen { display: none; text-align: center; padding: 40px; }
+    .winner-screen h1 { color: #28a745; font-size: 3em; margin-bottom: 20px; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+    .winner-screen h2 { color: #495057; margin-bottom: 30px; }
+    .final-scores { background: #f8f9fa; padding: 20px; border-radius: 15px; margin: 20px 0; }
+    .penalty-notification { position: fixed; top: 20px; right: 20px; background: #dc3545; color: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 1000; animation: slideIn 0.5s ease-out; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .audio-controls { position: fixed; bottom: 20px; right: 20px; display: flex; gap: 10px; }
+    .audio-btn { width: 50px; height: 50px; border-radius: 50%; border: none; background: #007bff; color: white; font-size: 20px; cursor: pointer; transition: all 0.3s ease; }
+    .audio-btn:hover { background: #0056b3; transform: scale(1.1); }
+    .audio-btn.active { background: #28a745; }
+    @media (max-width: 768px) { .container { padding: 15px; margin: 10px; } .header h1 { font-size: 2em; } .row { flex-direction: column; align-items: center; } .card { width: 100px; height: 70px; font-size: 11px; } .game-buttons { flex-direction: column; align-items: center; } .btn { width: 200px; } .scoreboard { flex-direction: column; gap: 10px; } }
+    @media (max-width: 480px) { .card { width: 80px; height: 60px; font-size: 10px; margin: 3px; } .player-area { min-height: 120px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎌 Kieu Ru Ta 🎌</h1>
+      <p>Vietnamese Traditional Poetry Card Game</p>
+    </div>
+
+    <div class="setup" id="setup">
+      <div class="row">
+        <div class="col">
+          <div class="card">
+            <h3>🏠 Create Room</h3>
+            <input id="createName" class="input" placeholder="Enter your name" />
+            <input id="createAvatar" class="input" placeholder="Avatar (emoji)" value="👨" />
+            <button class="btn btn-primary" id="createBtn">Create Room</button>
+            <div style="margin-top:10px;">
+              <span class="pill">Room Code:</span> <span id="roomCodeText">-</span>
+            </div>
+            <div style="margin-top:10px;">
+              <input id="inviteUrl" class="input" readonly />
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="card">
+            <h3>🚪 Join Room</h3>
+            <input id="joinName" class="input" placeholder="Enter your name" />
+            <input id="joinAvatar" class="input" placeholder="Avatar (emoji)" value="👩" />
+            <input id="joinCode" class="input" placeholder="Room code" />
+            <button class="btn btn-success" id="joinBtn">Join Room</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h2>Players</h2>
+        <div id="players"></div>
+        <div style="margin-top:10px;">
+          <button class="btn btn-primary" id="startBtn">Start Game</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="game" id="game">
+      <div class="scoreboard">
+        <div class="player-score">
+          <h3 id="player1Display">Player 1</h3>
+          <div class="score" id="player1Score">10</div>
+        </div>
+        <div class="player-score">
+          <h3 id="player2Display">Player 2</h3>
+          <div class="score" id="player2Score">10</div>
+        </div>
+      </div>
+
+      <div class="game-board">
+        <div class="player-area" id="player1Area">
+          <h3 id="player1AreaTitle">Player 1 Territory</h3>
+          <div id="player1Cards"></div>
+        </div>
+        
+        <div class="current-verse">
+          <h3>🎵 Current Verse</h3>
+          <div class="verse-text" id="verseText">Click "Read Verse" to start</div>
+        </div>
+        
+        <div class="player-area" id="player2Area">
+          <h3 id="player2AreaTitle">Player 2 Territory</h3>
+          <div id="player2Cards"></div>
+        </div>
+      </div>
+
+      <div class="game-controls">
+        <div class="timer" id="timer" style="display: none;">⏱️ 30</div>
+        
+        <div class="game-buttons">
+          <button class="btn btn-primary" id="readVerseBtn" onclick="readVerse()">🎵 Read Verse</button>
+          <button class="btn btn-success" id="nextVerseBtn" onclick="nextVerse()" disabled>➡️ Next Verse</button>
+          <button class="btn btn-warning" id="penaltyBtn" onclick="applyPenalty()">⚖️ Apply Penalty</button>
+          <button class="btn btn-danger" onclick="resetGame()">🔄 Play Again</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="winner-screen" id="winnerScreen">
+      <h1>🎉 Congratulations! 🎉</h1>
+      <h2 id="winnerName">Player 1 Wins!</h2>
+      <div class="final-scores">
+        <h3>Final Scores:</h3>
+        <p id="finalScores"></p>
+      </div>
+      <button class="btn btn-primary" onclick="playAgain()">Play Again</button>
+    </div>
+  </div>
+
+  <div class="audio-controls">
+    <button class="audio-btn" id="audioToggle" onclick="toggleAudio()" title="Toggle Audio">🔊</button>
+    <button class="audio-btn" id="readAloudBtn" onclick="readCurrentVerse()" title="Read Current Verse">🎵</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let currentRoom = null;
+    let selfId = null;
+    let gameState = {
+      currentPlayer: 1,
+      gameStarted: false,
+      currentVerse: null,
+      verseIndex: 0,
+      timer: null,
+      timeLeft: 30,
+      audioEnabled: true,
+      selectedCard: null,
+      gamePhase: 'setup',
+      gameMode: 'online',
+      roomCode: null,
+      isHost: false,
+      onlinePlayers: [],
+      roomPolling: null
+    };
+
+    const poetryData = [
+      { sixLine: "Công cha như núi Thái Sơn,", eightLine: "Nghĩa mẹ như nước trong nguồn chảy ra." },
+      { sixLine: "Một lòng thờ mẹ, kính cha,", eightLine: "Cho tròn chữ hiếu mới là đạo con." },
+      { sixLine: "Hỡi cô tát nước bên đàng", eightLine: "Sao cô múc ánh trăng vàng đổ đi" },
+      { sixLine: "Trong đầm gì đẹp bằng sen", eightLine: "Lá xanh bông trắng lại chen nhị vàng" },
+      { sixLine: "Nhị vàng, bông trắng, lá xanh", eightLine: "Gần bùn mà chẳng hôi tanh mùi bùn." },
+      { sixLine: "Một cây làm chẳng nên non.", eightLine: "Ba cây chụm lại thành hòn núi cao." },
+      { sixLine: "Bầu ơi thương lấy bí cùng", eightLine: "Tuy rằng khác giống nhưng chung một giàn" },
+      { sixLine: "Khôn ngoan đối đáp người ngoài", eightLine: "Gà cùng một mẹ chớ hoài đá nhau" },
+      { sixLine: "Lời nói chẳng mất tiền mua", eightLine: "Lựa lời mà nói cho vừa lòng nhau" },
+      { sixLine: "Lên non mới biết non cao", eightLine: "Nuôi con mới biết công lao mẹ hiền" },
+      { sixLine: "Mẹ già như chuối ba hương", eightLine: "Như xôi nếp một, như đường mía lau" },
+      { sixLine: "Một miếng khi đói", eightLine: "bằng một gói khi no" },
+      { sixLine: "Ăn trông nồi,", eightLine: "ngồi trông hướng" },
+      { sixLine: "Nhiễu điều phủ lấy giá gương", eightLine: "Người trong một nước phải thương nhau cùng" },
+      { sixLine: "Tốt gỗ hơn tốt nước sơn", eightLine: "Xấu người đẹp nết, còn hơn đẹp người" },
+      { sixLine: "Ai ơi bưng bát cơm đầy", eightLine: "Dẻo thơm một hạt, đắng cay muôn phần" },
+      { sixLine: "Cá không ăn muối cá ươn", eightLine: "Con cãi cha mẹ trăm đường con hư" },
+      { sixLine: "Có công mài sắt", eightLine: "có ngày nên kim" },
+      { sixLine: "Ta về ta tắm ao ta", eightLine: "Dù trong dù đục ao nhà vẫn hơn" },
+      { sixLine: "Gần mực thì đen", eightLine: "gần đèn thì sáng" },
+      { sixLine: "Có chí thì nên", eightLine: "Có công mài sắt có ngày nên kim" },
+      { sixLine: "Đi một ngày đàng", eightLine: "Học một sàng khôn" },
+      { sixLine: "Học thầy không tày học bạn", eightLine: "Một ngày đàng học một sàng khôn" },
+      { sixLine: "Thương người như thể thương thân", eightLine: "Lá lành đùm lá rách" },
+      { sixLine: "Uống nước nhớ nguồn", eightLine: "Ăn quả nhớ kẻ trồng cây" },
+      { sixLine: "Tốt danh hơn lành áo", eightLine: "Cái nết đánh chết cái đẹp" },
+      { sixLine: "Một con ngựa đau", eightLine: "Cả tàu bỏ cỏ" },
+      { sixLine: "Chim khôn kêu tiếng rảnh rang", eightLine: "Người khôn nói tiếng dịu dàng dễ nghe" },
+      { sixLine: "Lời nói gói vàng", eightLine: "Lời nói chẳng mất tiền mua" },
+      { sixLine: "Có tật giật mình", eightLine: "Làm việc gì cũng phải cẩn thận" }
+    ];
+
+    let players = {
+      1: { name: 'Player 1', avatar: '👨', cards: [], score: 10 },
+      2: { name: 'Player 2', avatar: '👩', cards: [], score: 10 }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function renderPlayers(room) {
+      const container = $('players');
+      container.innerHTML = '';
+      room.players.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'player';
+        div.innerText = `${p.avatar} ${p.name} ${p.id === selfId ? '(you)' : ''}`;
+        container.appendChild(div);
+      });
+    }
+
+    function initGame() {
+      const shuffledPoetry = [...poetryData].sort(() => Math.random() - 0.5);
+      const readerDeck = shuffledPoetry;
+      const playerDeck = [...poetryData].sort(() => Math.random() - 0.5);
+      const player1Cards = playerDeck.slice(0, 10);
+      const player2Cards = playerDeck.slice(10, 20);
+      players[1].cards = player1Cards.map((verse, index) => ({
+        id: `p1-${index}`,
+        text: verse.eightLine,
+        sixLine: verse.sixLine,
+        eightLine: verse.eightLine,
+        player: 1
+      }));
+      players[2].cards = player2Cards.map((verse, index) => ({
+        id: `p2-${index}`,
+        text: verse.eightLine,
+        sixLine: verse.sixLine,
+        eightLine: verse.eightLine,
+        player: 2
+      }));
+      gameState.readerCards = readerDeck;
+      gameState.verseIndex = 0;
+      players[1].score = players[1].cards.length;
+      players[2].score = players[2].cards.length;
+      updateDisplay();
+    }
+
+    function updateDisplay() {
+      $('player1Display').textContent = `${players[1].avatar} ${players[1].name}`;
+      $('player2Display').textContent = `${players[2].avatar} ${players[2].name}`;
+      $('player1AreaTitle').textContent = `${players[1].avatar} ${players[1].name}`;
+      $('player2AreaTitle').textContent = `${players[2].avatar} ${players[2].name}`;
+      $('player1Score').textContent = players[1].score;
+      $('player2Score').textContent = players[2].score;
+      updateCardsDisplay();
+    }
+
+    function updateCardsDisplay() {
+      const player1CardsDiv = $('player1Cards');
+      const player2CardsDiv = $('player2Cards');
+      player1CardsDiv.innerHTML = '';
+      player2CardsDiv.innerHTML = '';
+      players[1].cards.forEach(card => {
+        const cardElement = createCardElement(card);
+        player1CardsDiv.appendChild(cardElement);
+      });
+      players[2].cards.forEach(card => {
+        const cardElement = createCardElement(card);
+        player2CardsDiv.appendChild(cardElement);
+      });
+    }
+
+    function createCardElement(card) {
+      const cardDiv = document.createElement('div');
+      cardDiv.className = 'card';
+      cardDiv.id = card.id;
+      cardDiv.textContent = card.text;
+      cardDiv.onclick = () => selectCard(card);
+      return cardDiv;
+    }
+
+    function selectCard(card) {
+      if (!gameState.gameStarted || gameState.currentVerse === null) return;
+      document.querySelectorAll('.card.selected').forEach(el => el.classList.remove('selected'));
+      const cardElement = document.getElementById(card.id);
+      cardElement.classList.add('selected');
+      gameState.selectedCard = card;
+      if (card.eightLine === gameState.currentVerse.eightLine) {
+        handleCorrectCard(card);
+      } else {
+        handleIncorrectCard(card);
+      }
+    }
+
+    function handleCorrectCard(card) {
+      const cardElement = document.getElementById(card.id);
+      cardElement.classList.add('correct');
+      if (gameState.audioEnabled) playSound('success');
+      if (card.player === gameState.currentPlayer) {
+        players[gameState.currentPlayer].score--;
+        removeCardFromPlayer(card.player, card.id);
+      } else {
+        if (players[gameState.currentPlayer].cards.length > 0) {
+          const randomCard = players[gameState.currentPlayer].cards[Math.floor(Math.random() * players[gameState.currentPlayer].cards.length)];
+          transferCard(gameState.currentPlayer, card.player, randomCard.id);
+        }
+        removeCardFromPlayer(card.player, card.id);
+      }
+      if (players[gameState.currentPlayer].score === 0) {
+        endGame(gameState.currentPlayer);
+        return;
+      }
+      updateDisplay();
+      setTimeout(() => nextVerse(), 2000);
+    }
+
+    function handleIncorrectCard(card) {
+      const cardElement = document.getElementById(card.id);
+      cardElement.classList.add('incorrect');
+      if (gameState.audioEnabled) playSound('error');
+      applyPenalty();
+      setTimeout(() => {
+        cardElement.classList.remove('incorrect', 'selected');
+        gameState.selectedCard = null;
+      }, 1500);
+    }
+
+    function removeCardFromPlayer(playerId, cardId) {
+      players[playerId].cards = players[playerId].cards.filter(card => card.id !== cardId);
+    }
+
+    function transferCard(fromPlayer, toPlayer, cardId) {
+      const card = players[fromPlayer].cards.find(c => c.id === cardId);
+      if (card) {
+        players[fromPlayer].cards = players[fromPlayer].cards.filter(c => c.id !== cardId);
+        players[toPlayer].cards.push(card);
+        players[toPlayer].score++;
+        players[fromPlayer].score--;
+      }
+    }
+
+    function readVerse() {
+      if (!gameState.readerCards || gameState.readerCards.length === 0) {
+        alert('No verses available to read! Please restart the game.');
+        return;
+      }
+      if (gameState.verseIndex >= gameState.readerCards.length) {
+        alert('No more verses! Game continues with remaining cards.');
+        return;
+      }
+      gameState.currentVerse = gameState.readerCards[gameState.verseIndex];
+      gameState.verseIndex++;
+      $('verseText').textContent = gameState.currentVerse.sixLine;
+      $('nextVerseBtn').disabled = false;
+      $('readVerseBtn').disabled = true;
+      startTimer();
+      if (gameState.audioEnabled) readAloud(gameState.currentVerse.sixLine);
+      setTimeout(() => {
+        if (gameState.currentVerse) {
+          $('verseText').textContent = gameState.currentVerse.eightLine;
+          if (gameState.audioEnabled) readAloud(gameState.currentVerse.eightLine);
+        }
+      }, 30000);
+    }
+
+    function nextVerse() {
+      gameState.currentVerse = null;
+      gameState.selectedCard = null;
+      $('verseText').textContent = 'Click "Read Verse" to continue';
+      $('readVerseBtn').disabled = false;
+      $('nextVerseBtn').disabled = true;
+      clearTimer();
+      document.querySelectorAll('.card').forEach(el => el.classList.remove('selected', 'correct', 'incorrect'));
+    }
+
+    function startTimer() {
+      gameState.timeLeft = 30;
+      const timerElement = $('timer');
+      timerElement.style.display = 'block';
+      gameState.timer = setInterval(() => {
+        gameState.timeLeft--;
+        timerElement.textContent = `⏱️ ${gameState.timeLeft}`;
+        if (gameState.timeLeft <= 0) {
+          clearTimer();
+          nextVerse();
+        }
+      }, 1000);
+    }
+
+    function clearTimer() {
+      if (gameState.timer) {
+        clearInterval(gameState.timer);
+        gameState.timer = null;
+      }
+      $('timer').style.display = 'none';
+    }
+
+    function applyPenalty() {
+      const currentPlayer = gameState.currentPlayer;
+      const opponent = currentPlayer === 1 ? 2 : 1;
+      if (players[currentPlayer].cards.length > 0) {
+        const randomIndex = Math.floor(Math.random() * players[currentPlayer].cards.length);
+        const cardToTransfer = players[currentPlayer].cards[randomIndex];
+        transferCard(currentPlayer, opponent, cardToTransfer.id);
+        showPenaltyNotification(`${players[currentPlayer].name} penalized! Lost 1 card to ${players[opponent].name}`);
+        updateDisplay();
+      }
+    }
+
+    function showPenaltyNotification(message) {
+      const notification = document.createElement('div');
+      notification.className = 'penalty-notification';
+      notification.textContent = message;
+      document.body.appendChild(notification);
+      setTimeout(() => notification.remove(), 3000);
+    }
+
+    function endGame(winner) {
+      gameState.gamePhase = 'finished';
+      clearTimer();
+      if (gameState.audioEnabled) {
+        playDrumRoll();
+        setTimeout(() => announceWinner(winner), 2000);
+      }
+      $('game').style.display = 'none';
+      $('winnerScreen').style.display = 'block';
+      $('winnerName').textContent = `${players[winner].avatar} ${players[winner].name} Wins!`;
+      $('finalScores').textContent = `${players[1].name}: ${players[1].score} cards | ${players[2].name}: ${players[2].score} cards`;
+    }
+
+    function playSound(type) {
+      if (!gameState.audioEnabled) return;
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      if (type === 'success') {
+        oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+        oscillator.frequency.setValueAtTime(1000, audioContext.currentTime + 0.1);
+      } else if (type === 'error') {
+        oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+        oscillator.frequency.setValueAtTime(150, audioContext.currentTime + 0.1);
+      }
+      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.3);
+    }
+
+    function playDrumRoll() {
+      if (!gameState.audioEnabled) return;
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      for (let i = 0; i < 10; i++) {
+        setTimeout(() => {
+          const oscillator = audioContext.createOscillator();
+          const gainNode = audioContext.createGain();
+          oscillator.connect(gainNode);
+          gainNode.connect(audioContext.destination);
+          oscillator.frequency.setValueAtTime(100 + Math.random() * 50, audioContext.currentTime);
+          gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.1);
+        }, i * 100);
+      }
+    }
+
+    function announceWinner(winner) {
+      if (!gameState.audioEnabled) return;
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(`${players[winner].name} wins! Congratulations!`);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.8;
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    function readAloud(text) {
+      if (!gameState.audioEnabled) return;
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'vi-VN';
+        utterance.rate = 0.7;
+        utterance.pitch = 1.1;
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    function toggleAudio() {
+      gameState.audioEnabled = !gameState.audioEnabled;
+      const audioBtn = $('audioToggle');
+      audioBtn.textContent = gameState.audioEnabled ? '🔊' : '🔇';
+      audioBtn.classList.toggle('active', gameState.audioEnabled);
+    }
+
+    function readCurrentVerse() {
+      if (gameState.currentVerse) readAloud(gameState.currentVerse.sixLine);
+    }
+
+    function resetGame() {
+      if (confirm('Are you sure you want to restart the game?')) {
+        gameState = {
+          currentPlayer: 1,
+          gameStarted: false,
+          currentVerse: null,
+          verseIndex: 0,
+          timer: null,
+          timeLeft: 30,
+          audioEnabled: true,
+          selectedCard: null,
+          gamePhase: 'setup',
+          gameMode: 'online',
+          roomCode: null,
+          isHost: false,
+          onlinePlayers: [],
+          roomPolling: null
+        };
+        players = {
+          1: { name: 'Player 1', avatar: '👨', cards: [], score: 10 },
+          2: { name: 'Player 2', avatar: '👩', cards: [], score: 10 }
+        };
+        $('setup').style.display = 'block';
+        $('game').style.display = 'none';
+        $('winnerScreen').style.display = 'none';
+      }
+    }
+
+    function playAgain() {
+      resetGame();
+    }
+
+    $('createBtn').onclick = () => {
+      const name = $('createName').value.trim();
+      if (!name) return alert('Enter your name');
+      const code = Math.random().toString(36).substr(2,6).toUpperCase();
+      const avatar = $('createAvatar').value || '👨';
+      socket.emit('room:create', { code, name, avatar });
+    };
+
+    $('joinBtn').onclick = () => {
+      const name = $('joinName').value.trim();
+      const code = $('joinCode').value.trim().toUpperCase();
+      const avatar = $('joinAvatar').value || '👩';
+      if (!name || !code) return alert('Enter name and room code');
+      socket.emit('room:join', { code, name, avatar });
+    };
+
+    $('startBtn').onclick = () => {
+      if (!currentRoom) return;
+      socket.emit('game:start', { code: currentRoom.code });
+    };
+
+    socket.on('room:joined', ({ room, selfId: id }) => {
+      selfId = id;
+      currentRoom = room;
+      $('roomCodeText').innerText = room.code;
+      $('inviteUrl').value = `${location.origin}/?room=${room.code}`;
+      renderPlayers(room);
+    });
+
+    socket.on('room:update', (room) => {
+      currentRoom = room;
+      renderPlayers(room);
+    });
+
+    socket.on('room:error', ({ message }) => alert(message));
+
+    socket.on('game:started', ({ room }) => {
+      $('setup').style.display = 'none';
+      $('game').style.display = 'block';
+      gameState.gameStarted = true;
+      gameState.gamePhase = 'playing';
+      initGame();
+    });
+
+    const params = new URLSearchParams(location.search);
+    const urlCode = params.get('room');
+    if (urlCode) {
+      $('joinCode').value = urlCode.toUpperCase();
+    }
+  </script>
+</body>
+</html>
